@@ -86,7 +86,7 @@ function patternReceipt(box, r) {
   const t = r.t;
   head(box, r.category + ': recent rounds');
   const last = 'Last round ' + date(t.lastDate) + ' at ' + t.lastCRS + (t.lastDate >= RULES ? ', new rules' : ', old rules');
-  if (r.sized) line(box, '', 'Median cut-off of the last four rounds, at the usual size', String(t.pattern), { note: last + ', ' + num(t.lastSize) + ' invited. Each round is moved to ' + num(r.usualSize) + ' invitations (the median of the last four) before the median is taken' });
+  if (r.sized) line(box, '', 'Median cut-off of the last four rounds, at the usual size', String(t.pattern), { note: last + ', ' + num(t.lastSize) + ' invited. Each round is moved to ' + num(r.usualSize) + ' invitations (the usual size: ' + t.usualBasis + ') before the median is taken' });
   else line(box, '', 'Median cut-off of the last four rounds', String(t.pattern), { note: last });
   if (r.method === 'shift') {
     line(box, '+', 'New points, on the old-rules rounds among them', signed(r.ruleEffect), { note: 'Each old-rules round is lifted by ' + r.ruleShift + ' points: all eligible candidates have 12+ months of Canadian work in high-wage occupations (' + mixText(t.mix) + ' in 2× / 1.5× / 1.3×), so the whole group moves up together' });
@@ -117,7 +117,7 @@ function carriedReceipt(box, r) {
   head(box, 'From the last cut-off');
   line(box, '', 'Last cut-off, new rules', String(r.lastCRS));
   line(box, '+', 'Pool since', signed(r.poolEffect), { note: 'At the usual size (' + num(r.usualSize) + '): ' + (r.lastCRS + r.poolEffect) + ', the new points already in the pool' });
-  line(box, '+', 'Draw size', signed(r.sizeEffect), { note: r.usual ? 'Usual size' : num(r.size) + ' instead of ' + num(r.usualSize) });
+  line(box, '+', 'Draw size', signed(r.sizeEffect), { note: r.usual ? 'Usual size: ' + r.t.usualBasis : num(r.size) + ' instead of ' + num(r.usualSize) + ' (' + r.t.usualBasis + ')' });
   line(box, '=', 'Projected', String(c), { cls: 'ee-rc-sub' });
 }
 
@@ -156,7 +156,7 @@ function firstRoundReceipt(box, r) {
   line(box, '', 'Last cut-off, old rules', String(r.lastCRS));
   line(box, '+', 'Pool and pause', signed(r.poolEffect), { note: 'Same pool on old scores at the usual size (' + num(r.usualSize) + '): ' + (r.lastCRS + r.poolEffect) });
   line(box, '+', 'New points', signed(r.ruleEffect));
-  line(box, '+', 'Draw size', signed(r.sizeEffect), { note: r.usual ? 'Usual size' : num(r.size) + ' instead of ' + num(r.usualSize) });
+  line(box, '+', 'Draw size', signed(r.sizeEffect), { note: r.usual ? 'Usual size: ' + r.t.usualBasis : num(r.size) + ' instead of ' + num(r.usualSize) + ' (' + r.t.usualBasis + ')' });
   line(box, '=', 'Projected', String(r.projected), { cls: 'ee-rc-sub' });
 }
 

@@ -271,10 +271,11 @@ export function createForecast(c) {
   };
 
   // Every round of a type from the next one through the horizon: its usual gap and size (the selected type
-  // takes the scenario size for each round), with the year-end break skipped. Always at least the next round.
+  // takes the scenario size for each round), with the year-end break skipped (a round due in it comes in the last
+  // week before it when that is nearer, see M.offBreak). Always at least the next round.
   const schedule = (t, sz, next) => {
     const H = horizon(c), out = [];
-    for (let date = next; out.length < 40 && (!out.length || date <= H); date = M.offBreak(iso(ms(date) + t.gapDays * DAY))) out.push({ date, size: sz });
+    for (let date = next; out.length < 40 && (!out.length || date <= H); date = M.offBreak(iso(ms(date) + t.gapDays * DAY), date)) out.push({ date, size: sz });
     return out;
   };
   const plan = (key, s) => {

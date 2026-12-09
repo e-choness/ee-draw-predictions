@@ -126,13 +126,23 @@ export const toBands = (a) => BANDS.map(([f, band, lo, hi]) => { let v = 0; for 
 // the day a projected round falls on: IRCC holds rounds on weekdays, and none over the year-end break
 // (none from December 19 to January 4 since 2024). A round in the break moves to the same weekday in the
 // first week of January; one on a weekend moves to the Monday after.
-export const offBreak = (iso) => {
+// after (yyyy-mm-dd, optional): the round before it, or the latest draw week. IRCC has held a draw week in the
+// last week before the break each year (December 16, 2024; December 15, 2025, the week right after a draw week,
+// since the next one would have fallen in the break), so given `after`, a round in the break moves instead to the
+// same weekday on or before December 18 when that is nearer than January and in a later week than `after`.
+export const offBreak = (iso, after) => {
   const [y, m, dd] = iso.split('-').map(Number);
   let t = Date.UTC(y, m - 1, dd);
   if ((m === 12 && dd >= 19) || (m === 1 && dd <= 4)) {
-    const wd = new Date(t).getUTCDay();
+    const t0 = t, wd = new Date(t).getUTCDay();
     t = Date.UTC(m === 12 ? y + 1 : y, 0, 5);
     while (new Date(t).getUTCDay() !== wd) t += 864e5;
+    if (after && wd > 0 && wd < 6) {
+      let pre = Date.UTC(m === 12 ? y : y - 1, 11, 18);
+      while (new Date(pre).getUTCDay() !== wd) pre -= 864e5;
+      const monday = (x) => x - ((new Date(x).getUTCDay() + 6) % 7) * 864e5;
+      if (monday(pre) > monday(Date.parse(after + 'T00:00:00Z')) && t0 - pre < t - t0) t = pre;
+    }
   }
   const wd = new Date(t).getUTCDay();
   if (wd === 6 || wd === 0) t += (wd === 6 ? 2 : 1) * 864e5;

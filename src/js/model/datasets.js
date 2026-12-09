@@ -91,6 +91,35 @@ export function drawWeeks(draws) {
 }
 
 /**
+ * How a type's usual size is read from its past sizes (oldest first). Canadian Experience Class sizes come in runs
+ * (thousands for months, then hundreds), which the median of the last four trails behind, while Provincial Nominee
+ * sizes swing around a steady level, which it suits.
+ */
+export const SIZE_RULES = {
+  median: { f: (h) => M.median(h.slice(-4)), label: 'the median of the last four rounds' },
+  recent: { f: (h) => (h.length > 1 ? (h[h.length - 1] + h[h.length - 2]) / 2 : h[h.length - 1]), label: 'the average of the last two rounds' },
+  last: { f: (h) => h[h.length - 1], label: 'the size of the last round' },
+};
+/**
+ * The rule that has best predicted a type's sizes: replayed from its fifth round on, the average error (on a log
+ * scale, so 1,000 for 2,000 misses as much as 4,000 for 2,000) over each of the next four rounds. Types with fewer
+ * than eight rounds keep the median.
+ */
+export function sizeRule(sizes) {
+  if (sizes.length < 8) return 'median';
+  let best = null;
+  Object.entries(SIZE_RULES).forEach(([k, r]) => {
+    let e = 0, n = 0;
+    for (let i = 4; i < sizes.length; i++) {
+      const p = Math.max(1, r.f(sizes.slice(0, i)));
+      for (let j = i; j < Math.min(sizes.length, i + 4); j++) { e += Math.abs(Math.log(p / Math.max(1, sizes[j]))); n++; }
+    }
+    if (!best || e / n < best.e) best = { k, e: e / n };
+  });
+  return best.k;
+}
+
+/**
  * For each draw type: its last round, usual size, how fast eligible profiles arrive between rounds, its share of the
  * whole pool and occupation mix, and how far the model was off when replayed on its recent rounds.
  * today (yyyy-mm-dd, optional): no next round is dated before it, since IRCC's feed would already show one.
@@ -165,12 +194,16 @@ export function drawTypes(draws, comp, today) {
     // the starting point for rounds under the new rules: the type's last round under the old rules
     const firstNew = all.findIndex((d) => d.drawDate >= M.RULES), baseIdx = firstNew < 0 ? all.length - 1 : firstNew - 1;
     const base = baseIdx >= 0 ? { date: all[baseIdx].drawDate, crs: all[baseIdx].drawCRS, size: all[baseIdx].drawSize, rate: rateBefore(all, baseIdx + 1) } : null;
-    const usualSize = Math.round(M.median(all.slice(-4).map((d) => d.drawSize))), slope = slopeAt(all.length);
+    const sizes = all.map((d) => d.drawSize), rule = sizeRule(sizes), usualSize = Math.round(SIZE_RULES[rule].f(sizes)), slope = slopeAt(all.length);
+    // a round due in the year-end break comes in the last week before it instead when that is nearer, a later week
+    // than the latest draw week, and not before the floor without the draw week (M.offBreak)
+    const due = iso(Math.max(ms(last.drawDate) + gap * day, floor)), early = M.offBreak(due, lastWeek);
+    const hard = Math.max(latest >= M.RULES ? ms(latest) + day : ms(M.RESUME), M.isDate(today) ? ms(today) : 0);
     return {
       key, category: last.category, method: base ? method : 'pattern', draws12m: recent.length,
       lastDate: last.drawDate, lastCRS: last.drawCRS, lastSize: last.drawSize, lastAsOf: last.distributionAsOn, lastNumber: last.drawNumber,
-      gapDays: gap, weekday: wd, nextDate:M.offBreak(iso(Math.max(ms(last.drawDate) + gap * day, floor))),
-      usualSize, ratePerDay: Math.round(rateBefore(all, all.length) * 10) / 10,
+      gapDays: gap, weekday: wd, nextDate: early < due && ms(early) >= hard ? early : M.offBreak(due),
+      usualSize, usualRule: rule, usualBasis: SIZE_RULES[rule].label, ratePerDay: Math.round(rateBefore(all, all.length) * 10) / 10,
       // the median of the last four cut-offs, at the usual size for types whose cut-off falls with size
       pattern: Math.round(M.sizedMedian(history, all.length, slope, usualSize)), sizeSlope: slope,
       eligibleShare: share ?? null, cwShare: c.cwShare ?? null, hwShare: c.hwShare ?? null, mix: c.mix ?? null, basis: c.basis || '',

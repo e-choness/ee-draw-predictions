@@ -81,8 +81,9 @@ test('no round is projected in the empty weeks after a draw week', () => {
   // the Saturday after the latest draw week and, when the cadence leaves one, the Monday of an empty week after it
   [day(lastWeek, 5), cadence > 7 ? day(lastWeek, 7) : null].filter(Boolean).forEach((today) => {
     D.drawTypes(draws, COMP, today).forEach((t) => {
-      // a round pushed into the year-end break moves to January, which is later still
-      assert.ok(t.nextDate >= M.offBreak(day(nextWeek, t.weekday)), `${t.key}: ${t.nextDate} falls before its day in the draw week of ${nextWeek} (today ${today})`);
+      // a round pushed into the year-end break moves to January, which is later still, or to the last week before
+      // the break when that is nearer and after the latest draw week
+      assert.ok(t.nextDate >= M.offBreak(day(nextWeek, t.weekday), lastWeek),`${t.key}: ${t.nextDate} falls before its day in the draw week of ${nextWeek} (today ${today})`);
     });
   });
   // once the next draw week has passed with no round, a type whose usual gap has passed is projected for this week:
@@ -92,6 +93,25 @@ test('no round is projected in the empty weeks after a draw week', () => {
     if (day(t.lastDate, t.gapDays) > late) return;
     assert.ok(t.nextDate >= late && t.nextDate <= friday, `${t.key}: ${t.nextDate}, not in the week of ${late}`);
   });
+});
+
+test('a round due in the year-end break comes in the last week before it when that is nearer, else in January', () => {
+  // as IRCC did in 2025: draw weeks of December 8 and 15, then January 5
+  assert.equal(M.offBreak('2025-12-22', '2025-12-08'), '2025-12-15');
+  assert.equal(M.offBreak('2026-12-23', '2026-12-07'), '2026-12-16');
+  // not in the same week as the round before, nor when January is nearer, nor without a round before
+  assert.equal(M.offBreak('2026-12-30', '2026-12-16'), '2027-01-06');
+  assert.equal(M.offBreak('2027-01-01', '2026-12-07'), '2027-01-08');
+  assert.equal(M.offBreak('2026-12-23'), '2027-01-06');
+  assert.equal(M.offBreak('2026-12-16', '2026-12-07'), '2026-12-16');
+});
+
+test('the usual size follows the rule that best predicted the type’s sizes', () => {
+  // sizes in runs: the last size; a steady level with the odd spike: the median of the last four
+  assert.equal(D.sizeRule([500, 500, 500, 500, 4000, 4000, 4000, 4000, 1000, 1000, 1000, 1000]), 'last');
+  assert.equal(D.sizeRule([800, 750, 2000, 820, 780, 300, 810, 790, 1900, 800, 770, 820, 2100, 790]), 'median');
+  assert.equal(D.sizeRule([1000, 2000, 3000]), 'median');
+  c.types.forEach((t) => assert.equal(t.usualSize, Math.round(D.SIZE_RULES[t.usualRule].f(t.history.map((r) => r.size))), t.key));
 });
 
 test('a bigger round never raises the cut-off', () => {

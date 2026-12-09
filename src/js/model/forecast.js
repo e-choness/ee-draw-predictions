@@ -68,7 +68,8 @@ export function createForecast(c) {
   const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
   // The pool every projection starts from, by old score: once IRCC has counted the pool under the new rules, its
-  // last count under the old rules carried to that count's date (see transition.js); before that, the count itself.
+  // last count under the old rules carried to the date of its latest count (see transition.js); before that, the
+  // count itself.
   const poolD = () => (T ? T.d : density(c.old || c.latest));
   const poolInfo = () => (T ? { asOf: T.to, total: T.total, from: T.from } : { asOf: (c.old || c.latest).asOf, total: (c.old || c.latest).total, from: null });
   // CEC arrivals above the last cut-off sit just above it, as IRCC's counts on either side of the change show
@@ -81,15 +82,16 @@ export function createForecast(c) {
 
   // The points a type's eligible profiles gain at average high-wage share h. Category rounds use their own
   // occupations' share against the sourced default for the pool. Once IRCC has counted the pool under the new rules,
-  // the gains are calibrated so the pool adds up to that count band by band (m: how much the stock at each old score
-  // scales, see M.calibrate).
+  // the gains are calibrated so the pool adds up to its latest count band by band (m: how much the stock at each old
+  // score scales, see M.calibrate), with the type's own rounds held before that count put back, since the type
+  // carries its profiles through them.
   const typeGains = (t, h, joV, cwV) => cached(['gains', t.key, h, joV, cwV].join('|'), () => {
     const h0 = c.pool.hwShare, cwT = t.key === 'cec' ? 1 : t.cwShare ?? cwV;
     const k = t.hwShare == null ? 1 : h0 ? t.hwShare / h0 : 1, base = hwCurve(h);
     const hwT = typeof base === 'number' ? clamp01(t.hwShare == null ? h : h0 ? t.hwShare * (h / h0) : t.hwShare) : base.map((v) => clamp01(v * k));
     const mixT = t.mix || c.pool.mix, g = M.gains(cwT, hwT, mixT, joV, c.pool.mix);
     if (!T) return { cwT, hwT, mixT, g, m: null };
-    const cal = M.calibrate(g, T.ratio);
+    const cal = M.calibrate(g, T.ratioFor(t.key));
     return { cwT, hwT, mixT, g: cal.g, m: cal.m };
   });
   // the high-wage share among a stock of profiles (by old score) with Canadian work

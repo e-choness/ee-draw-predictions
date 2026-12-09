@@ -117,8 +117,21 @@ test('the rescoring reverse-calculated from IRCC’s counts adds up to its count
   if (!c.live) { t.skip('no IRCC count under the new rules yet'); return; }
   const tr = c.trans;
   assert.ok(tr, 'reverse-calculated once IRCC counts the pool under the new rules');
-  // the pool it starts from holds every profile IRCC counted
-  assert.ok(Math.abs(tr.d.reduce((s, v) => s + v, 0) - c.latest.total) < 1, 'carried pool total');
+  // the pool it starts from is IRCC's latest count: it holds every profile counted then, plus those invited before it
+  // in rounds under the new rules, which are taken out on new scores
+  assert.equal(tr.to, c.latest.asOf);
+  assert.equal(tr.first, c.snaps.find((s) => s.newRules).asOf);
+  assert.equal(tr.counts.length, c.snaps.filter((s) => s.newRules).length);
+  assert.ok(Math.abs(tr.d.reduce((s, v) => s + v, 0) - tr.heldSize - c.latest.total) < 1, 'carried pool total');
+  // each type is matched to IRCC's latest count; a type that held rounds under the new rules before it gets back the
+  // profiles they invited (it takes them out again as it carries its profiles through them), only at or above its cut-offs
+  const heldBefore = (ty) => ty.since.filter((r) => r.date < tr.to);
+  c.types.forEach((ty) => {
+    const r = tr.ratioFor(ty.key);
+    if (!heldBefore(ty).length) { assert.equal(r, tr.ratio, ty.key); return; }
+    const low = Math.min(...heldBefore(ty).map((x) => x.crs));
+    for (let s = 0; s <= 1200; s++) assert.ok(s >= M.BANDS.find(([, , lo, hi]) => low >= lo && low <= hi)[2] ? r[s] >= tr.ratio[s] : r[s] === tr.ratio[s], `${ty.key} at ${s}`);
+  });
   // the high-wage share never falls as scores rise, and stays a share
   tr.levels.forEach((v, i) => { assert.ok(v >= 0 && v <= 1, 'share ' + v); if (i) assert.ok(v >= tr.levels[i - 1], 'non-decreasing'); });
   assert.equal(tr.levels.length, KNOTS.length);
@@ -126,7 +139,8 @@ test('the rescoring reverse-calculated from IRCC’s counts adds up to its count
   tr.bands.slice(0, -1).forEach((b) => assert.ok(Math.abs(b.fitted - b.ircc) / b.ircc < 0.1, `${b.band}: ${b.fitted} vs ${b.ircc}`));
   // calibrated, a whole-pool profile set rescored at the fitted shares adds up to IRCC's count band by band
   const g = M.calibrate(M.gains(0.5, tr.hw, c.pool.mix, tr.jo, c.pool.mix), tr.ratio);
-  assert.ok(g.m.every((v) => v > 0.5 && v < 2), 'calibration stays modest');
+  // (old scores past 600 are nominees, never in a type's stock: there it only scales the few the new points lifted past 600)
+  assert.ok(g.m.slice(0, 601).every((v) => v > 0.5 && v < 2), 'calibration stays modest');
   // it is pure: the same inputs give the same answer
   const again = transition(D.toDraws(ROUNDS), D.snapshots(ROUNDS), c.types, COMP);
   assert.deepEqual(again.levels, tr.levels);
@@ -169,8 +183,10 @@ test('after a round under the new rules, the projections correct themselves from
   assert.ok(after.calib(S).n >= 1, 'the high-wage share is refitted to it');
   const next = after.plan('cec', S).rounds[0];
   assert.ok(next.date > date, 'the next round comes after it');
-  // with no other change, half the miss is carried into the next projection
-  assert.equal(after.project('cec', null, S).anchor, Math.round((drawn - after.project('cec', null, S).held[0].sim) / 2));
+  // with no other change, half the miss of the newest round is carried into the next projection
+  const p = after.project('cec', null, S), last = p.held[p.held.length - 1];
+  assert.equal(last.drawNumber, Number(round.drawNumber));
+  assert.equal(p.anchor, Math.round((drawn - last.sim) / 2));
 });
 
 // The page reads IRCC's feed itself, after the saved file: these run the store with a stand-in for fetch.

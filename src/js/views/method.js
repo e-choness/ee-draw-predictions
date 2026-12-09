@@ -5,7 +5,7 @@
 // values quoted in the text, and how each draw type's method does when replayed on past rounds.
 import { store, model } from '../state.js';
 import { RULES, tail } from '../model/eem.js';
-import { num, signed, date, pctOf } from '../ui/format.js';
+import { num, signed, date, shortDate, pctOf } from '../ui/format.js';
 import { typeCell } from '../ui/dom.js';
 import { curveText } from './transition.js';
 
@@ -31,6 +31,10 @@ export const sourceValues = {
   'src-hw': text(() => (comp() ? pc(comp().hwShare) + ' (' + mixText(comp().mix) + ')' : '—')),
   'src-jo': text(() => pc(comp() && comp().joShare)),
   'src-cat': text(cats),
+  // the latest IRCC count under the new rules that the reverse calculation is matched to, and its profiles past 600
+  // that are not nominees
+  'rev-to': text(() => { const t = model.transition(); return t ? shortDate(t.to) : 'latest'; }),
+  'rev-nonnom': text(() => { const t = model.transition(); return t && t.nonNominees != null ? num(t.nonNominees) : 'a few dozen'; }),
   'asof-long': text(() => { const c = model.ctx(); return c ? date((c.live && c.old ? c.old : c.latest).asOf) : 'latest'; }),
 };
 
